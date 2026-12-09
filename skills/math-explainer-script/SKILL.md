@@ -42,6 +42,13 @@ Children learn from what they SEE. Words on screen are the last resort. These ru
 5. **Recap and tips are pictures:** one equation, one emoji scene, one 💡. Not a list.
 6. Use emoji a ten-year-old reads instantly (🍕 🍫 🪙 🎒 🚌 🧊 📦 🎉 😱 😎 🤔 💡). One emoji per idea, in groups when counting (`"e": "🍕🍕🍕"` pops in one by one).
 
+## 2c. Correct and consistent (checked automatically)
+
+- **Every number on screen must be true.** Work each equation out before you write it. A chain such as `3 × 2 × 1² = 6 + 1³ = 1` is wrong and the answer is rejected. Keep a page to one or two equations.
+- **Marks must point at real things.** `on` must be the `id` of a `math` item on the same page, `stage` must exist, and `tok` must be a token in that stage (count tokens left to right, a fraction is one token).
+- **One object means one thing for the whole video.** If 🧊 is a cube, 📦 is a box, 🍕 is a pizza, keep it that way. Never use unrelated objects as filler (🥄 for a cube piece is wrong). Emoji must match what the narration is saying at that moment.
+- **Explain before algebra.** Show the picture (the cube built from two lengths, the pizza cut in pieces) BEFORE the expanded formula on the same topic.
+
 ## 3. Voice and pacing
 
 - Conversational and second person: "Here is the trick." "Let us try one." Contractions are fine. A light joke at most once per minute.
@@ -88,5 +95,6 @@ Checklist before you answer:
 - [ ] Marks reference an `on` id that exists, with valid `stage`/`tok`/`part`.
 - [ ] Total words within about 15% of the requested length.
 - [ ] Every page has at least one `emoji` item; every beat shows something; no page has more than two text/label lines of five words or fewer.
+- [ ] Every equation is arithmetically true (I worked it out); every mark's `on`/`stage`/`tok` exists; each emoji means the same thing throughout and matches the words.
 - [ ] The recap is a picture (one equation + emoji), not lines of text; the last beat is a short warm sign-off.
 - [ ] Powers are written `x^2`, `3a^2b` (the exponent is one number or letter), or `x^{2b}` with braces for a longer exponent.

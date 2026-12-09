@@ -192,6 +192,112 @@ def first_json(text):
     return json.loads(body[start:end + 1])
 
 
+
+# ---------- math sanity: a wrong equation on screen is worse than no equation ----------
+from fractions import Fraction
+
+_TOK = re.compile(r"\s*(\d+(?:\.\d+)?|[()+\-*/^])")
+
+
+def _evaluate(text):
+    """Exact value of a purely numeric expression, or None when it holds letters, blanks or anything we cannot verify."""
+    text = re.sub(r"\{(\d+)\s+(\d+)/(\d+)\}", r"(\1+\2/\3)", text)
+    text = re.sub(r"\{(\d+)/(\d+)\}(?::\w+)?", r"(\1/\2)", text)
+    text = re.sub(r"\^\{(-?\d+)\}", r"^(\1)", text)
+    text = re.sub(r"(?<=\d)\s*:\w+", "", text)
+    text = text.replace("×", "*").replace("÷", "/").replace("−", "-")
+    tokens, pos = [], 0
+    while pos < len(text):
+        if text[pos].isspace():
+            pos += 1
+            continue
+        m = _TOK.match(text, pos)
+        if not m:
+            return None
+        tokens.append(m.group(1))
+        pos = m.end()
+    if not tokens:
+        return None
+    i = 0
+
+    def peek():
+        return tokens[i] if i < len(tokens) else None
+
+    def atom():
+        nonlocal i
+        t = peek()
+        if t is None:
+            raise ValueError
+        i += 1
+        if t == "(":
+            v = expr()
+            if peek() != ")":
+                raise ValueError
+            i += 1
+            return v
+        if t == "-":
+            return -power()
+        return Fraction(t)
+
+    def power():
+        nonlocal i
+        base = atom()
+        if peek() == "^":
+            i += 1
+            exp = power()
+            if exp.denominator != 1 or abs(exp) > 12:
+                raise ValueError
+            return base ** int(exp)
+        return base
+
+    def term():
+        nonlocal i
+        v = power()
+        while peek() in ("*", "/"):
+            op = tokens[i]
+            i += 1
+            r = power()
+            if op == "/" and r == 0:
+                raise ValueError
+            v = v * r if op == "*" else v / r
+        return v
+
+    def expr():
+        nonlocal i
+        v = term()
+        while peek() in ("+", "-"):
+            op = tokens[i]
+            i += 1
+            r = term()
+            v = v + r if op == "+" else v - r
+        return v
+
+    try:
+        value = expr()
+        return value if i == len(tokens) else None
+    except (ValueError, ZeroDivisionError, OverflowError):
+        return None
+
+
+def _show(v):
+    return str(v.numerator) if v.denominator == 1 else f"{v.numerator}/{v.denominator}"
+
+
+def equation_problem(expr):
+    """Returns a sentence when a numeric chain such as '3 x 2 = 6 + 1 = 1' is not true; None when fine or unverifiable."""
+    sides = [part.strip() for part in " ".join(str(expr).split("|")).split("=")]
+    values = [_evaluate(side) for side in sides]
+    for k in range(len(sides) - 1):
+        a, b = values[k], values[k + 1]
+        if a is not None and b is not None and a != b:
+            return f'the equation "{expr}" is not true: "{sides[k]}" is {_show(a)} but "{sides[k + 1]}" is {_show(b)}'
+    return None
+
+
+def _token_count(stage):
+    return len(re.findall(r"\{[^}]+\}(?::\w+)?|\S+", stage))
+
+
 def check(storyboard):
     """Structural and "pictures first" checks so a weak or lazy answer is retried, with the reason, instead of shown."""
     if not isinstance(storyboard.get("scenes"), list) or not storyboard["scenes"]:
@@ -199,6 +305,7 @@ def check(storyboard):
     flat = 0
     page = None
     problems = []
+    pages = []
 
     def judge(p):
         if p["emoji"] == 0:
@@ -216,16 +323,37 @@ def check(storyboard):
             if b == 0 or beat.get("new"):
                 if page:
                     judge(page)
-                page = {"start": flat, "emoji": 0, "text": 0}
+                page = {"start": flat, "emoji": 0, "text": 0, "maths": {}, "marks": []}
+                pages.append(page)
             for item in beat.get("show") or []:
                 if item.get("t") == "emoji":
                     page["emoji"] += 1
                 if item.get("t") in ("text", "label"):
                     page["text"] += 1
+                if item.get("t") == "math":
+                    page["maths"][item.get("id") or f"_{flat}"] = str(item.get("expr", ""))
+                    wrong = equation_problem(item.get("expr", ""))
+                    if wrong:
+                        problems.append(f"beat {flat}: {wrong}")
+                if item.get("t") == "mark":
+                    page["marks"].append((flat, item))
     if page:
         judge(page)
+    for p in pages:
+        for beat_no, mark in p["marks"]:
+            target = mark.get("on")
+            if target is None:
+                continue
+            if target not in p["maths"]:
+                problems.append(f'beat {beat_no}: a mark points at math id "{target}", which is not on that page')
+                continue
+            stages = [x.strip() for x in p["maths"][target].split("|")]
+            if "stage" in mark and not 0 <= mark["stage"] < len(stages):
+                problems.append(f'beat {beat_no}: a mark uses stage {mark["stage"]} but "{target}" has {len(stages)} stages (0 to {len(stages) - 1})')
+            elif "tok" in mark and "stage" in mark and not 0 <= mark["tok"] < _token_count(stages[mark["stage"]]):
+                problems.append(f'beat {beat_no}: a mark uses token {mark["tok"]} of stage {mark["stage"]}, which has only {_token_count(stages[mark["stage"]])} tokens')
     if problems:
-        raise ValueError("; ".join(problems[:4]))
+        raise ValueError("; ".join(problems[:5]))
 
 
 class Handler(SimpleHTTPRequestHandler):

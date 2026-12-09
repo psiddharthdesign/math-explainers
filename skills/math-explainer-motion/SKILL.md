@@ -102,3 +102,10 @@ Display (titles, text): Fredoka 600. Math: Nunito 800. Labels: EB Garamond 600. 
 ## Adding a new primitive
 
 In `scene.js`: add a measurer in `measurers` (returns `{w, h, …}` at scale `k`), a painter in `painters` (drawn centred on the item with local coordinates), a default entrance in `DEFAULT_ENTER`; add the type to `ITEM_TYPES` in `storyboard.js`; document it here; add a sample beat to `projects/multiply-fractions.json` or a new project. Everything must be a pure function of time `t` so preview, scrubbing and export match frame for frame.
+
+## Automatic checks (the app rejects a storyboard and asks the writer to retry)
+
+- Every page has at least one `emoji` item; every beat shows something; at most two `text`/`label` items per page.
+- Numeric equations must be true (`2 × 3 = 6`, not `= 7`); expressions with letters are not evaluated.
+- A `mark` needs `on` = the id of a `math` item on the same page, a `stage` inside it and a `tok` inside that stage.
+- Edit these rules in this repo's `skills/` folder (it is symlinked into `~/.claude/skills`); `server.py` `check()` enforces them.
