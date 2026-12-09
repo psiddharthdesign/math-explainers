@@ -1,0 +1,122 @@
+{
+  "title": "Multiplying Fractions",
+  "voice": "af_heart",
+  "speed": 1,
+  "theme": "graph",
+  "scenes": [
+    {
+      "name": "Hook",
+      "beats": [
+        {
+          "say": "Fractions look scary. But multiplying them? That is the easy part.",
+          "show": [
+            { "t": "title", "text": "Multiplying Fractions", "at": "start" },
+            { "t": "emoji", "e": "😱", "at": "scary", "row": "faces" },
+            { "t": "emoji", "e": "😎", "at": "easy", "row": "faces" }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "The rule",
+      "beats": [
+        {
+          "say": "Here is the whole trick. Multiply the top numbers. Then multiply the bottom numbers.",
+          "show": [
+            { "t": "math", "id": "rule", "expr": "{1/4} | × {2/3} | = {2/12}", "at": ["Here", "trick", "twelve@2"] },
+            { "t": "label", "text": "Multiply across", "at": "Multiply" }
+          ]
+        },
+        {
+          "say": "Top times top. One times two is two.",
+          "show": [
+            { "t": "mark", "kind": "circle", "on": "rule", "stage": 0, "tok": 0, "part": "num", "at": "Top" },
+            { "t": "mark", "kind": "circle", "on": "rule", "stage": 1, "tok": 1, "part": "num", "at": "times" }
+          ]
+        },
+        {
+          "say": "Bottom times bottom. Four times three is twelve.",
+          "show": [
+            { "t": "mark", "kind": "circle", "on": "rule", "stage": 0, "tok": 0, "part": "den", "color": "red", "at": "Bottom" },
+            { "t": "mark", "kind": "circle", "on": "rule", "stage": 1, "tok": 1, "part": "den", "color": "red", "at": "times" }
+          ]
+        },
+        {
+          "say": "So one fourth times two thirds is two twelfths.",
+          "show": [
+            { "t": "mark", "kind": "highlight", "on": "rule", "stage": 2, "tok": 1, "at": "two#2" }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Try one",
+      "beats": [
+        {
+          "say": "Let us try one more. Two thirds times four fifths.",
+          "show": [
+            { "t": "badge", "text": "Your turn", "at": "start" },
+            { "t": "math", "id": "ex", "expr": "{2/3} | × {4/5} | = {8/15}", "at": ["start", "times", "fifteen@2"] }
+          ]
+        },
+        {
+          "say": "Tops first. Two times four is eight.",
+          "show": [
+            { "t": "mark", "kind": "circle", "on": "ex", "stage": 0, "tok": 0, "part": "num", "at": "Two" },
+            { "t": "mark", "kind": "circle", "on": "ex", "stage": 1, "tok": 1, "part": "num", "at": "four" }
+          ]
+        },
+        {
+          "say": "Bottoms next. Three times five is fifteen.",
+          "show": [
+            { "t": "mark", "kind": "circle", "on": "ex", "stage": 0, "tok": 0, "part": "den", "color": "red", "at": "Three" },
+            { "t": "mark", "kind": "circle", "on": "ex", "stage": 1, "tok": 1, "part": "den", "color": "red", "at": "five" },
+            { "t": "mark", "kind": "highlight", "on": "ex", "stage": 2, "tok": 1, "at": "fifteen" }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Why it works",
+      "beats": [
+        {
+          "say": "Still not sure? Picture a pizza. Half of a half is one quarter.",
+          "show": [
+            { "t": "emoji", "e": "🍕", "at": "pizza", "size": 0.8 },
+            { "t": "pie", "n": 1, "d": 2, "at": "Half", "row": "p" },
+            { "t": "text", "text": "×", "size": "l", "color": "blue", "at": "of", "row": "p" },
+            { "t": "pie", "n": 1, "d": 2, "at": "half#2", "row": "p" },
+            { "t": "text", "text": "=", "size": "l", "color": "blue", "at": "is", "row": "p" },
+            { "t": "pie", "n": 1, "d": 4, "at": "quarter", "row": "p" }
+          ]
+        },
+        {
+          "say": "And one tip. Always simplify at the end.",
+          "new": true,
+          "show": [
+            { "t": "icon", "name": "lightbulb", "color": "yellow", "at": "tip" },
+            { "t": "text", "text": "Always *simplify* at the end", "at": "simplify", "size": "l" }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Recap",
+      "beats": [
+        {
+          "say": "So remember. Multiply the tops. Multiply the bottoms. And simplify.",
+          "show": [
+            { "t": "text", "text": "Multiply the *tops*", "at": "tops" },
+            { "t": "text", "text": "Multiply the *bottoms*", "at": "bottoms" },
+            { "t": "text", "text": "And *simplify*", "at": "simplify" },
+            { "t": "emoji", "e": "🎉", "at": "simplify" }
+          ]
+        },
+        {
+          "say": "Fractions are not scary after all.",
+          "show": [{ "t": "badge", "text": "Nice work!", "corner": "tr", "at": "scary" }]
+        }
+      ]
+    }
+  ]
+}

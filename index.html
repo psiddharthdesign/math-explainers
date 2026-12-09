@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Math Explainer</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app">
+    <aside id="panel">
+      <header><h1>Math Explainer</h1><span id="health"></span></header>
+      <nav id="tabs">
+        <button data-tab="idea" class="on">Idea</button>
+        <button data-tab="scenes">Scenes</button>
+        <button data-tab="voice">Voice</button>
+        <button data-tab="look">Look</button>
+        <button data-tab="captions">Captions</button>
+        <button data-tab="export">Export</button>
+      </nav>
+
+      <section data-pane="idea">
+        <label>Project
+          <span class="row"><select id="projectSelect"></select><button id="loadProject">Load</button></span>
+        </label>
+        <label>Concept
+          <textarea id="concept" rows="3" placeholder="e.g. Why dividing by a fraction flips it. For class 6 students."></textarea>
+        </label>
+        <label>Your script <em>(optional: your words are kept, visuals are added)</em>
+          <textarea id="userScript" rows="4" placeholder="Paste narration here, or leave empty and let the writer draft it."></textarea>
+        </label>
+        <div class="grid2">
+          <label>Length
+            <select id="minutes"><option value="0.5">~30 sec</option><option value="1" selected>~1 min</option><option value="2">~2 min</option><option value="3">~3 min</option><option value="5">~5 min</option></select>
+          </label>
+          <label>Audience <input id="audience" placeholder="class 6, adults…" /></label>
+        </div>
+        <fieldset>
+          <legend>Script writer</legend>
+          <label>Model runs on
+            <select id="writerProvider">
+              <option value="ollama">Ollama (this Mac or another computer)</option>
+              <option value="openai">OpenAI-compatible (LM Studio, llama.cpp, vLLM…)</option>
+              <option value="claude">Claude Code on this Mac</option>
+              <option value="codex">Codex on this Mac</option>
+              <option value="command">Custom command (any tool on this Mac)</option>
+            </select>
+          </label>
+          <label id="baseRow" hidden>Server address <input id="baseUrl" /></label>
+          <div class="row" id="findRow" hidden><button id="findModels" type="button">Find models</button><span id="findNote" class="note"></span></div>
+          <label id="modelRow">Model <select id="writerModel"></select></label>
+          <label id="modelText" hidden>Model <input id="writerModelText" list="writerModelList" placeholder="model name (optional)" /></label>
+          <datalist id="writerModelList"></datalist>
+          <label id="cmdRow" hidden>Command <input id="command" placeholder="gemini -p -   or   ollama run llama3" /></label>
+          <button id="writeScript" class="primary">Write script + storyboard</button>
+          <p id="writeNote" class="note"></p>
+        </fieldset>
+        <label>Storyboard <em>(JSON; edit freely)</em>
+          <textarea id="sbText" rows="14" spellcheck="false"></textarea>
+        </label>
+        <div class="row"><button id="saveProject">Save project</button><span id="sbStatus" class="note"></span></div>
+      </section>
+
+      <section data-pane="scenes" hidden>
+        <p class="note">Edit what is said and what appears on each word. Press ▶ on a beat to see it in the preview. If you change spoken text, press Generate voice again (only changed lines are re-spoken).</p>
+        <div id="sceneEditor"></div>
+      </section>
+
+      <section data-pane="voice" hidden>
+        <label>Voice engine
+          <select id="voiceProvider"><option value="kokoro">Kokoro (local, in this browser)</option></select>
+        </label>
+        <label>Voice <select id="voiceName"></select></label>
+        <label>Speed <input id="voiceSpeed" type="number" min="0.6" max="1.4" step="0.05" /></label>
+        <button id="makeVoice" class="primary">Generate voice</button>
+        <div class="bar"><i id="voiceBar"></i></div>
+        <p id="voiceNote" class="note">Kokoro downloads its voice model (about 90 MB) the first time you press this, then works offline. Spoken clips are cached, so only changed lines are spoken again.</p>
+      </section>
+
+      <section data-pane="look" hidden>
+        <label>Colour theme <select id="theme"></select></label>
+        <label>Background pattern <select id="bgStyle"></select></label>
+        <label class="check"><input id="custom" type="checkbox" /> Use my own colours</label>
+        <div class="grid2" id="customColours">
+          <label>Background <input id="bg" type="color" /></label>
+          <label>Second colour <input id="bg2" type="color" /></label>
+        </div>
+        <label class="check"><input id="inkOn" type="checkbox" /> Custom text colour</label>
+        <label><input id="ink" type="color" /></label>
+        <label class="check"><input id="drift" type="checkbox" /> Slowly moving background</label>
+        <label class="check"><input id="vignette" type="checkbox" /> Soft dark edges</label>
+        <label>Emoji set
+          <select id="emoji"><option value="android">Android (Noto Color Emoji)</option><option value="apple">Apple (system)</option></select>
+        </label>
+        <label>Preview shape
+          <select id="previewShape"><option value="h">16:9 landscape</option><option value="v">9:16 portrait</option></select>
+        </label>
+        <p class="note">Visuals are text only: numbers, emoji and icon names (Material Symbols). No images.</p>
+      </section>
+
+      <section data-pane="captions" hidden>
+        <label class="check"><input id="capOn" type="checkbox" checked /> Show subtitles in preview</label>
+        <label>Style
+          <select id="capMode"><option value="word">One word at a time</option><option value="words">Groups of words</option><option value="line">Whole line</option></select>
+        </label>
+        <label>Words per group <input id="capCount" type="number" min="1" max="8" /></label>
+        <label>Google font <input id="capFont" list="fontList" /></label>
+        <datalist id="fontList"></datalist>
+        <div class="grid2">
+          <label>Weight <select id="capWeight"><option>400</option><option>600</option><option>700</option><option>800</option><option>900</option></select></label>
+          <label>Size <input id="capSize" type="number" min="24" max="140" /></label>
+        </div>
+        <div class="grid2">
+          <label>Text <input id="capColor" type="color" /></label>
+          <label>Spoken word <input id="capActive" type="color" /></label>
+        </div>
+        <label>Background <select id="capBg"><option value="none">None</option><option value="black">Black box</option></select></label>
+        <label>Box opacity <input id="capBgOpacity" type="range" min="0.2" max="1" step="0.05" /></label>
+        <label>Text shadow <input id="capShadow" type="range" min="0" max="1" step="0.05" /></label>
+        <label>Outline <input id="capOutline" type="range" min="0" max="10" step="1" /></label>
+        <label class="check"><input id="capUpper" type="checkbox" /> UPPERCASE</label>
+        <div class="grid2">
+          <label>Position <select id="capPos"><option value="bottom">Bottom</option><option value="middle">Middle</option><option value="top">Top</option></select></label>
+          <label>Nudge % <input id="capOffset" type="number" min="-30" max="30" /></label>
+        </div>
+      </section>
+
+      <section data-pane="export" hidden>
+        <fieldset>
+          <legend>Sizes</legend>
+          <div id="sizes"></div>
+        </fieldset>
+        <label>Subtitles
+          <select id="expSubs"><option value="both">Both versions (with and without)</option><option value="with">With subtitles</option><option value="without">Without subtitles</option></select>
+        </label>
+        <label>Frame rate <select id="expFps"><option>24</option><option selected>30</option><option>60</option></select></label>
+        <button id="exportGo" class="primary">Export MP4s</button>
+        <button id="exportStop" hidden>Stop</button>
+        <div class="bar"><i id="exportBar"></i></div>
+        <p id="exportNote" class="note"></p>
+        <ul id="exportList"></ul>
+      </section>
+    </aside>
+
+    <main>
+      <div id="stage"><canvas id="preview"></canvas></div>
+      <div id="transport">
+        <button id="play">Play</button>
+        <input id="scrub" type="range" min="0" max="1000" value="0" />
+        <span id="time">0:00 / 0:00</span>
+      </div>
+      <div id="timeline"></div>
+      <p id="status"></p>
+    </main>
+  </div>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

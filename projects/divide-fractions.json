@@ -1,0 +1,63 @@
+{
+  "title": "Dividing Fractions",
+  "voice": "af_heart",
+  "speed": 1,
+  "theme": "graph",
+  "scenes": [
+    {
+      "name": "Hook",
+      "beats": [
+        {
+          "say": "Dividing fractions sounds hard. But there is a sneaky shortcut. You never actually divide.",
+          "show": [
+            { "t": "title", "text": "Dividing Fractions", "at": "start" },
+            { "t": "emoji", "e": "🤔", "at": "hard", "row": "f" },
+            { "t": "emoji", "e": "😏", "at": "sneaky", "row": "f" }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "The problem",
+      "beats": [
+        {
+          "say": "Say we want three fourths divided by two sevenths.",
+          "show": [
+            { "t": "math", "id": "p", "expr": "{3/4} | ÷ | {2/7}", "at": ["three", "divided", "two"] }
+          ]
+        },
+        {
+          "say": "Step one. Flip the second fraction upside down. That is called the reciprocal.",
+          "show": [
+            { "t": "mark", "kind": "circle", "on": "p", "stage": 2, "tok": 0, "color": "red", "at": "Flip" },
+            { "t": "label", "text": "Reciprocal", "at": "reciprocal" },
+            { "t": "math", "id": "q", "expr": "{3/4} | × | {7/2}", "at": ["start", "times@1", "reciprocal"] }
+          ]
+        },
+        {
+          "say": "Step two. Change the divide sign to a times sign.",
+          "show": [
+            { "t": "mark", "kind": "circle", "on": "p", "stage": 1, "tok": 0, "color": "red", "at": "divide" }
+          ]
+        },
+        {
+          "say": "Now just multiply across. Three times seven is twenty one. Four times two is eight.",
+          "show": [
+            { "t": "mark", "kind": "circle", "on": "q", "stage": 0, "tok": 0, "part": "num", "at": "Three" },
+            { "t": "mark", "kind": "circle", "on": "q", "stage": 2, "tok": 0, "part": "num", "at": "seven" },
+            { "t": "mark", "kind": "circle", "on": "q", "stage": 0, "tok": 0, "part": "den", "color": "red", "at": "Four" },
+            { "t": "mark", "kind": "circle", "on": "q", "stage": 2, "tok": 0, "part": "den", "color": "red", "at": "two" },
+            { "t": "math", "id": "r", "expr": "= | {21/8}", "at": ["twenty", "eight"] }
+          ]
+        },
+        {
+          "say": "So three fourths divided by two sevenths is twenty one eighths.",
+          "show": [
+            { "t": "mark", "kind": "highlight", "on": "r", "stage": 1, "tok": 0, "at": "twenty" },
+            { "t": "emoji", "e": "🎉", "at": "eighths" }
+          ]
+        }
+      ]
+    }
+  ]
+}
