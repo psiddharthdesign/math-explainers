@@ -376,6 +376,7 @@ function switchWriter() {
   w.models[shownWriter] = w.model;
   shownWriter = w.provider;
   w.model = w.models[w.provider] ?? (w.provider === "claude" ? "sonnet" : "");
+  if (w.provider === "claude" && /[:\/]/.test(w.model)) w.model = "sonnet";
   $("writerModelText").value = w.model;
   if (w.provider === "ollama" && health?.ollamaModels?.length && !health.ollamaModels.includes(w.model)) w.model = health.ollamaModels[0];
   $("writerModel").value = w.model;

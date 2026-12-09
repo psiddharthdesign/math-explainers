@@ -125,7 +125,10 @@ def write_claude(data):
     if not CLAUDE:
         raise RuntimeError("Claude Code is not installed on this Mac")
     env = {k: v for k, v in os.environ.items() if not k.startswith(("CLAUDE", "ANTHROPIC"))}
-    command = [CLAUDE, "-p", "--model", data.get("model") or "sonnet", "--tools", "", "--strict-mcp-config",
+    model = str(data.get("model") or "")
+    if not re.match(r"^(claude-[\w.\-\[\]]+|opus|sonnet|haiku|fable|best|default)(\[1m\])?$", model):
+        model = "sonnet"  # a name left over from another writer (llama3:latest...) would be refused
+    command = [CLAUDE, "-p", "--model", model, "--tools", "", "--strict-mcp-config",
                "--setting-sources", "", "--no-session-persistence", "--system-prompt", system_prompt()]
     done = subprocess.run(command, input=user_prompt(data), capture_output=True, text=True, env=env,
                           cwd=tempfile.gettempdir(), timeout=420)
