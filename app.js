@@ -201,6 +201,18 @@ function play() {
   requestAnimationFrame(tick);
 }
 $("play").onclick = () => (playing ? stop() : play());
+
+// Space bar plays and pauses, except while typing in a text field or choosing from a dropdown.
+const typing = (el) => el && (el.isContentEditable || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || (el.tagName === "INPUT" && !["range", "checkbox", "color", "button"].includes(el.type)));
+addEventListener("keydown", (event) => {
+  if (event.code !== "Space" || event.repeat || event.ctrlKey || event.metaKey || event.altKey || typing(event.target)) return;
+  event.preventDefault();
+  playing ? stop() : play();
+});
+// a focused button would also "click" on key release; the space bar belongs to play/pause
+addEventListener("keyup", (event) => {
+  if (event.code === "Space" && !typing(event.target)) event.preventDefault();
+});
 $("scrub").oninput = (event) => {
   const was = playing;
   stop();
