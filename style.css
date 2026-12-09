@@ -115,3 +115,9 @@ input, select, textarea { max-width: 100%; min-width: 0; }
 textarea.json { width: 100%; font-family: ui-monospace, Menlo, monospace; font-size: 11.5px; line-height: 1.45; white-space: pre; overflow: auto; tab-size: 2; }
 .json-err { margin: 4px 0 0; font-size: 11.5px; color: #7bd88f; }
 .json-err.bad { color: #ff8c82; }
+
+.tokens { font-size: 11.5px; color: var(--muted); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; }
+.tokens summary { cursor: pointer; margin-top: 4px; }
+.tokrow { display: grid; grid-template-columns: 92px 1fr; gap: 0 8px; padding: 4px 0; border-top: 1px solid var(--line); }
+.tokrow span:last-child { grid-column: 2; color: var(--text); }
+.tokens button { margin-top: 6px; padding: 2px 8px; font-size: 11px; }

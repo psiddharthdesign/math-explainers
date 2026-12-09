@@ -102,12 +102,32 @@ def list_models(provider, url):
     return [m["id"] for m in http_json(f"{base}/models", timeout=5).get("data", [])]
 
 
+def add_usage(data, inp=0, out=0, cost=None, model=None):
+    """Adds one model call's tokens to this request's running total (a retry costs tokens too)."""
+    u = data.setdefault("_usage", {"input": 0, "output": 0, "calls": 0, "cost": None, "model": None, "reported": False})
+    u["calls"] += 1
+    if inp or out:
+        u["input"] += int(inp or 0)
+        u["output"] += int(out or 0)
+        u["reported"] = True
+    if cost is not None:
+        u["cost"] = (u["cost"] or 0) + float(cost)
+    if model:
+        u["model"] = model
+
+
+def usage_summary(data):
+    u = data.get("_usage") or {"input": 0, "output": 0, "calls": 0, "cost": None, "model": None, "reported": False}
+    return {**u, "total": u["input"] + u["output"], "writer": data.get("provider")}
+
+
 def write_ollama(data):
     reply = http_json(f"{clean_url(data.get('baseUrl'), OLLAMA)}/api/chat", {
         "model": data["model"], "stream": False, "format": "json",
         "options": {"temperature": 0.5, "num_ctx": 16384},
         "messages": [{"role": "system", "content": system_prompt()}, {"role": "user", "content": user_prompt(data)}],
     })
+    add_usage(data, reply.get("prompt_eval_count"), reply.get("eval_count"), model=data.get("model"))
     return reply["message"]["content"]
 
 
@@ -118,6 +138,8 @@ def write_openai(data):
         "model": data.get("model") or "local-model", "temperature": 0.5,
         "messages": [{"role": "system", "content": system_prompt()}, {"role": "user", "content": user_prompt(data)}],
     }, headers)
+    usage = reply.get("usage") or {}
+    add_usage(data, usage.get("prompt_tokens"), usage.get("completion_tokens"), model=reply.get("model") or data.get("model"))
     return reply["choices"][0]["message"]["content"]
 
 
@@ -128,13 +150,22 @@ def write_claude(data):
     model = str(data.get("model") or "")
     if not re.match(r"^(claude-[\w.\-\[\]]+|opus|sonnet|haiku|fable|best|default)(\[1m\])?$", model):
         model = "sonnet"  # a name left over from another writer (llama3:latest...) would be refused
-    command = [CLAUDE, "-p", "--model", model, "--tools", "", "--strict-mcp-config",
+    command = [CLAUDE, "-p", "--model", model, "--output-format", "json", "--tools", "", "--strict-mcp-config",
                "--setting-sources", "", "--no-session-persistence", "--system-prompt", system_prompt()]
     done = subprocess.run(command, input=user_prompt(data), capture_output=True, text=True, env=env,
                           cwd=tempfile.gettempdir(), timeout=420)
     if done.returncode:
         raise RuntimeError((done.stderr or done.stdout).strip()[:300] or "Claude stopped unexpectedly")
-    return done.stdout
+    try:
+        reply = json.loads(done.stdout)
+        usage = reply.get("usage") or {}
+        used_in = sum(usage.get(k) or 0 for k in ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens"))
+        add_usage(data, used_in, usage.get("output_tokens"), reply.get("total_cost_usd"), model)
+        if reply.get("is_error"):
+            raise RuntimeError(str(reply.get("result"))[:300])
+        return str(reply.get("result") or "")
+    except ValueError:
+        return done.stdout
 
 
 def codex_models():
@@ -159,10 +190,21 @@ def write_codex(data):
     model = data.get("model") if data.get("model") in allowed or not allowed else None
     model = model or (allowed or [None])[0]
     out = Path(tempfile.mkdtemp()) / "answer.txt"
-    command = [CODEX, "exec", "-s", "read-only", "--ephemeral", "--skip-git-repo-check", "-o", str(out)]
+    command = [CODEX, "exec", "-s", "read-only", "--ephemeral", "--skip-git-repo-check", "--json", "-o", str(out)]
     if model:
         command += ["-m", model]
     done = run_agent(command + ["-"], system_prompt() + "\n\n---\n\n" + user_prompt(data))
+    used_in = used_out = 0
+    for line in (done.stdout or "").splitlines():
+        try:
+            event = json.loads(line)
+        except ValueError:
+            continue
+        if event.get("type") == "turn.completed":
+            usage = event.get("usage") or {}
+            used_in += usage.get("input_tokens") or 0
+            used_out += (usage.get("output_tokens") or 0) + (usage.get("reasoning_output_tokens") or 0)
+    add_usage(data, used_in, used_out, model=model)
     if out.exists() and out.read_text().strip():
         return out.read_text()
     plain = re.sub(r"\x1b\[[0-9;]*m", "", done.stderr or "")
@@ -180,6 +222,7 @@ def write_command(data):
     done = run_agent(command, system_prompt() + "\n\n---\n\n" + user_prompt(data))
     if done.returncode or not done.stdout.strip():
         raise RuntimeError(re.sub(r"\x1b\[[0-9;]*m", "", (done.stderr or done.stdout)).strip()[-300:] or "the command returned no answer")
+    add_usage(data, model=data.get("command", "").split()[0] if data.get("command") else None)
     return done.stdout
 
 
@@ -433,14 +476,14 @@ class Handler(SimpleHTTPRequestHandler):
             try:
                 storyboard = first_json(writer(data))
                 check(storyboard)
-                return self.reply(200, {"storyboard": storyboard, "attempts": attempt + 1})
+                return self.reply(200, {"storyboard": storyboard, "attempts": attempt + 1, "usage": usage_summary(data)})
             except urllib.error.URLError as error:
-                return self.reply(502, {"error": f"could not reach the model server: {error.reason}"})
+                return self.reply(502, {"error": f"could not reach the model server: {error.reason}", "usage": usage_summary(data)})
             except subprocess.TimeoutExpired:
-                return self.reply(504, {"error": "the model took too long"})
+                return self.reply(504, {"error": "the model took too long", "usage": usage_summary(data)})
             except (ValueError, RuntimeError, KeyError) as error:
                 last = str(error)
-        self.reply(502, {"error": f"the model's answer was not a usable storyboard ({last}). Try again or choose a larger model."})
+        self.reply(502, {"error": f"the model's answer was not a usable storyboard ({last}). Try again or choose a larger model.", "usage": usage_summary(data)})
 
     def save_project(self, query):
         name = re.sub(r"[^a-z0-9-]", "", query.get("name", "").lower()) or "project"

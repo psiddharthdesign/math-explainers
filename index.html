@@ -54,6 +54,10 @@
           <label id="cmdRow" hidden>Command <input id="command" placeholder="gemini -p -   or   ollama run llama3" /></label>
           <div class="row"><button id="writeScript" class="primary" style="flex:1">Write script + storyboard</button><button id="stopWriter" hidden>■ Stop</button></div>
           <p id="writeNote" class="note"></p>
+          <div id="tokens" class="tokens" hidden>
+            <div id="tokenLast"></div>
+            <details><summary id="tokenTotal"></summary><div id="tokenList"></div><button id="tokenClear" type="button">Clear history</button></details>
+          </div>
         </fieldset>
         <label>Storyboard <em>(JSON; edit freely)</em>
           <textarea id="sbText" rows="14" spellcheck="false"></textarea>

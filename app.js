@@ -18,6 +18,7 @@ const state = {
   writer: { provider: "ollama", model: "", models: {}, baseUrl: "", command: "", minutes: "1", audience: "", concept: "", script: "" },
   export: { sizes: ["hd-h"], subs: "both", fps: 30 },
   storyboard: "",
+  usage: [], // token use of each script-writer run, newest last
 };
 try {
   const saved = JSON.parse(localStorage.getItem(SAVED) ?? "{}");
@@ -439,6 +440,38 @@ $("stopPlay").onclick = () => {
   render();
 };
 
+// ---------- token use ----------
+const WRITER_NAMES = { ollama: "Ollama", openai: "OpenAI-compatible", claude: "Claude", codex: "Codex", command: "Custom command" };
+const fmt = (n) => Number(n).toLocaleString();
+function usageText(u) {
+  if (!u.reported) return `${u.ok ? "" : "failed · "}tokens not reported by this tool`;
+  return `${fmt(u.input)} in + ${fmt(u.output)} out = ${fmt(u.total)} tokens${u.cost != null ? ` · ≈ $${u.cost.toFixed(2)}` : ""}`;
+}
+function renderUsage() {
+  const log = state.usage;
+  $("tokens").hidden = !log.length;
+  if (!log.length) return;
+  const last = log[log.length - 1];
+  const who = (u) => `${WRITER_NAMES[u.writer] ?? u.writer}${u.model ? ` ${u.model}` : ""}`;
+  $("tokenLast").textContent = `Last run: ${usageText(last)} · ${who(last)} · ${last.calls} call${last.calls > 1 ? "s" : ""}${last.ok ? "" : " (failed)"}`;
+  const all = log.reduce((n, u) => n + (u.total || 0), 0);
+  $("tokenTotal").textContent = `${log.length} run${log.length > 1 ? "s" : ""} · ${fmt(all)} tokens in total`;
+  $("tokenList").innerHTML = [...log].reverse().map((u) => `<div class="tokrow"><span>${new Date(u.time).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}</span><span>${who(u)}</span><span>${usageText(u)}</span></div>`).join("");
+}
+function recordUsage(usage, ok) {
+  if (!usage) return;
+  state.usage.push({ time: Date.now(), ok, writer: usage.writer, model: usage.model, input: usage.input, output: usage.output, total: usage.total, cost: usage.cost, calls: usage.calls, reported: usage.reported });
+  state.usage = state.usage.slice(-60);
+  persist();
+  renderUsage();
+}
+$("tokenClear").onclick = () => {
+  state.usage = [];
+  persist();
+  renderUsage();
+};
+renderUsage();
+
 let writerAbort = null;
 $("stopWriter").onclick = () => writerAbort?.abort();
 $("writeScript").onclick = async () => {
@@ -456,6 +489,7 @@ $("writeScript").onclick = async () => {
       body: JSON.stringify({ provider: w.provider, model: w.model, baseUrl: w.baseUrl, command: w.command, concept: w.concept || "Explain the script below", script: w.script, minutes: w.minutes, audience: w.audience }),
     });
     const data = await response.json();
+    recordUsage(data.usage, response.ok);
     if (!response.ok) throw new Error(data.error);
     state.storyboard = JSON.stringify(data.storyboard, null, 2);
     $("sbText").value = state.storyboard;
@@ -463,7 +497,7 @@ $("writeScript").onclick = async () => {
     persist();
     storyboardReplaced();
     await rebuild({ keepTime: false });
-    setStatus(`Storyboard ready (${data.attempts} attempt${data.attempts > 1 ? "s" : ""}). Press Play, then generate the voice.`);
+    setStatus(`Storyboard ready (${data.attempts} attempt${data.attempts > 1 ? "s" : ""}${data.usage?.reported ? `, ${fmt(data.usage.total)} tokens` : ""}). Press Play, then generate the voice.`);
   } catch (error) {
     if (error.name === "AbortError") setStatus("Stopped. Your storyboard was not changed.");
     else setStatus(explain(error, "the script writer (the local server's /script)"), true);
