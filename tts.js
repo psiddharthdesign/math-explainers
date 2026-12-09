@@ -98,12 +98,13 @@ const idb = async (mode, run) => {
  * Speaks every beat. Returns { buffer: AudioBuffer (mono, with the gaps), durations: seconds of speech per beat }.
  * Beat starts must match buildTimeline(), so the same gap rules are applied here.
  */
-export async function speakStoryboard(beats, { provider = "kokoro", voice, speed = 1 }, onStep) {
+export async function speakStoryboard(beats, { provider = "kokoro", voice, speed = 1 }, onStep, signal) {
   const impl = PROVIDERS[provider];
   if (!impl) throw new Error(`Unknown voice provider "${provider}"`);
   const clips = [];
   let rate = 24000;
   for (const [i, beat] of beats.entries()) {
+    if (signal?.aborted) throw new DOMException("Stopped", "AbortError");
     const key = `${provider}|${voice}|${speed}|${beat.say}`;
     let hit = await idb("readonly", (s) => s.get(key)).catch(() => null);
     if (!hit) {

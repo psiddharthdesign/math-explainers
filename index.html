@@ -52,7 +52,7 @@
           <label id="modelText" hidden>Model <input id="writerModelText" list="writerModelList" placeholder="model name (optional)" /></label>
           <datalist id="writerModelList"></datalist>
           <label id="cmdRow" hidden>Command <input id="command" placeholder="gemini -p -   or   ollama run llama3" /></label>
-          <button id="writeScript" class="primary">Write script + storyboard</button>
+          <div class="row"><button id="writeScript" class="primary" style="flex:1">Write script + storyboard</button><button id="stopWriter" hidden>■ Stop</button></div>
           <p id="writeNote" class="note"></p>
         </fieldset>
         <label>Storyboard <em>(JSON; edit freely)</em>
@@ -72,7 +72,7 @@
         </label>
         <label>Voice <select id="voiceName"></select></label>
         <label>Speed <input id="voiceSpeed" type="number" min="0.6" max="1.4" step="0.05" /></label>
-        <button id="makeVoice" class="primary">Generate voice</button>
+        <div class="row"><button id="makeVoice" class="primary" style="flex:1">Generate voice</button><button id="stopVoice" hidden>■ Stop</button></div>
         <div class="bar"><i id="voiceBar"></i></div>
         <p id="voiceNote" class="note">Kokoro downloads its voice model (about 90 MB) the first time you press this, then works offline. Spoken clips are cached, so only changed lines are spoken again.</p>
       </section>
@@ -104,8 +104,10 @@
           <select id="capMode"><option value="word">One word at a time</option><option value="words">Groups of words</option><option value="line">Whole line</option></select>
         </label>
         <label>Words per group <input id="capCount" type="number" min="1" max="8" /></label>
-        <label>Google font <input id="capFont" list="fontList" /></label>
-        <datalist id="fontList"></datalist>
+        <label>Google font
+          <select id="capFontPick"></select>
+        </label>
+        <label id="capFontOther" hidden>Font name (any Google font) <input id="capFont" placeholder="e.g. Baloo 2" /></label>
         <div class="grid2">
           <label>Weight <select id="capWeight"><option>400</option><option>600</option><option>700</option><option>800</option><option>900</option></select></label>
           <label>Size <input id="capSize" type="number" min="24" max="140" /></label>
@@ -114,7 +116,8 @@
           <label>Text <input id="capColor" type="color" /></label>
           <label>Spoken word <input id="capActive" type="color" /></label>
         </div>
-        <label>Background <select id="capBg"><option value="none">None</option><option value="black">Black box</option></select></label>
+        <label>Background <select id="capBg"><option value="none">None</option><option value="black">Black box</option><option value="custom">Custom colour</option></select></label>
+        <label id="capBgColorRow" hidden>Box colour <input id="capBgColor" type="color" /></label>
         <label>Box opacity <input id="capBgOpacity" type="range" min="0.2" max="1" step="0.05" /></label>
         <label>Text shadow <input id="capShadow" type="range" min="0" max="1" step="0.05" /></label>
         <label>Outline <input id="capOutline" type="range" min="0" max="10" step="1" /></label>
@@ -146,6 +149,7 @@
       <div id="stage"><canvas id="preview"></canvas></div>
       <div id="transport">
         <button id="play">Play</button>
+        <button id="stopPlay" title="Stop and go back to the start">■</button>
         <input id="scrub" type="range" min="0" max="1000" value="0" />
         <span id="time">0:00 / 0:00</span>
       </div>

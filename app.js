@@ -261,13 +261,33 @@ function setup() {
     layouts.clear();
     render();
   });
-  $("fontList").innerHTML = CAPTION_FONTS.map((f) => `<option value="${f}">`).join("");
+  const pick = $("capFontPick");
+  pick.innerHTML = [...CAPTION_FONTS.map((f) => `<option value="${f}" style="font-family:'${f}'">${f}</option>`), '<option value="__other">Other Google font…</option>'].join("");
+  const syncFontPick = () => {
+    const known = CAPTION_FONTS.includes(state.captions.font);
+    pick.value = known ? state.captions.font : "__other";
+    $("capFontOther").hidden = known;
+  };
+  pick.onchange = () => {
+    if (pick.value === "__other") {
+      $("capFontOther").hidden = false;
+      $("capFont").focus();
+      return;
+    }
+    state.captions.font = pick.value;
+    $("capFont").value = pick.value;
+    $("capFontOther").hidden = true;
+    persist();
+    captionsChanged();
+  };
+  syncFontPick();
   for (const [id, key, kind] of [
     ["capOn", "on", "check"], ["capMode", "mode", "text"], ["capCount", "count", "number"], ["capFont", "font", "text"],
     ["capWeight", "weight", "number"], ["capSize", "size", "number"], ["capColor", "color", "text"], ["capActive", "active", "text"],
-    ["capBg", "background", "text"], ["capBgOpacity", "bgOpacity", "number"], ["capShadow", "shadow", "number"],
+    ["capBg", "background", "text"], ["capBgColor", "bgColor", "text"], ["capBgOpacity", "bgOpacity", "number"], ["capShadow", "shadow", "number"],
     ["capOutline", "outline", "number"], ["capUpper", "upper", "check"], ["capPos", "position", "text"], ["capOffset", "offset", "number"],
-  ]) bind(id, "captions", key, kind, captionsChanged);
+  ]) bind(id, "captions", key, kind, id === "capBg" ? () => { $("capBgColorRow").hidden = state.captions.background !== "custom"; captionsChanged(); } : captionsChanged);
+  $("capBgColorRow").hidden = state.captions.background !== "custom";
 
   const voice = PROVIDERS[state.voice.provider];
   $("voiceName").innerHTML = voice.voices.map(([id, label]) => `<option value="${id}">${label}</option>`).join("");
@@ -398,14 +418,25 @@ async function findModels() {
 }
 $("findModels").onclick = findModels;
 
+$("stopPlay").onclick = () => {
+  stop();
+  t = 0;
+  render();
+};
+
+let writerAbort = null;
+$("stopWriter").onclick = () => writerAbort?.abort();
 $("writeScript").onclick = async () => {
   const w = state.writer;
   if (!w.concept.trim() && !w.script.trim()) return setStatus("Write a concept first.", true);
   $("writeScript").disabled = true;
+  $("stopWriter").hidden = false;
+  writerAbort = new AbortController();
   setStatus("Writing the script and storyboard… local models can take a minute or two.");
   try {
     const response = await fetch("/script", {
       method: "POST",
+      signal: writerAbort.signal,
       headers: { "X-Local": "1", "Content-Type": "application/json" },
       body: JSON.stringify({ provider: w.provider, model: w.model, baseUrl: w.baseUrl, command: w.command, concept: w.concept || "Explain the script below", script: w.script, minutes: w.minutes, audience: w.audience }),
     });
@@ -419,32 +450,44 @@ $("writeScript").onclick = async () => {
     await rebuild({ keepTime: false });
     setStatus(`Storyboard ready (${data.attempts} attempt${data.attempts > 1 ? "s" : ""}). Press Play, then generate the voice.`);
   } catch (error) {
-    setStatus(explain(error, "the script writer (the local server's /script)"), true);
+    if (error.name === "AbortError") setStatus("Stopped. Your storyboard was not changed.");
+    else setStatus(explain(error, "the script writer (the local server's /script)"), true);
   } finally {
+    $("stopWriter").hidden = true;
     $("writeScript").disabled = false;
   }
 };
 
 // ---------- voice ----------
+let voiceAbort = null;
+$("stopVoice").onclick = () => voiceAbort?.abort();
 $("makeVoice").onclick = async () => {
   if (!storyboard) return setStatus("Load or write a storyboard first.", true);
   stop();
   $("makeVoice").disabled = true;
+  $("stopVoice").hidden = false;
+  voiceAbort = new AbortController();
   try {
     const result = await speakStoryboard(allBeats(storyboard), state.voice, (message, progress) => {
       $("voiceNote").textContent = message;
       if (progress != null) $("voiceBar").style.width = `${Math.round(progress * 100)}%`;
-    });
+    }, voiceAbort.signal);
     audio = { ...result, says: allBeats(storyboard).map((b) => b.say) };
     $("voiceBar").style.width = "100%";
     $("voiceNote").textContent = `Voice ready: ${result.buffer.duration.toFixed(1)}s.`;
     await rebuild();
     setStatus("Voice generated. Timing now follows the speech.");
   } catch (error) {
-    $("voiceNote").textContent = error.message;
-    $("voiceNote").className = "note err";
-    setStatus(error.message, true);
+    if (error.name === "AbortError") {
+      $("voiceNote").textContent = "Stopped. Lines already spoken are kept, so the next run continues from there.";
+      setStatus("Voice generation stopped.");
+    } else {
+      $("voiceNote").textContent = error.message;
+      $("voiceNote").className = "note err";
+      setStatus(error.message, true);
+    }
   } finally {
+    $("stopVoice").hidden = true;
     $("makeVoice").disabled = false;
   }
 };

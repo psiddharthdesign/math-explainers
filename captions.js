@@ -9,7 +9,8 @@ export const DEFAULT_CAPTIONS = {
   size: 58, // px on a 1080-short-side frame
   color: "#ffffff",
   active: "#ffe53b",
-  background: "none", // none | black
+  background: "none", // none | black | custom
+  bgColor: "#000000",
   bgOpacity: 0.72,
   shadow: 0.6,
   outline: 0,
@@ -91,9 +92,11 @@ export function drawCaptions(ctx, w, h, t, chunks, options) {
   lines.forEach((ln, li) => {
     const y = -total / 2 + lineH * (li + 0.5);
     let x = -ln.width / 2;
-    if (options.background === "black") {
+    if (options.background === "black" || options.background === "custom") {
       const padX = px * 0.38;
-      ctx.fillStyle = `rgba(0,0,0,${options.bgOpacity})`;
+      const hex = options.background === "custom" ? options.bgColor || "#000000" : "#000000";
+      const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) || 0);
+      ctx.fillStyle = `rgba(${r},${g},${b},${options.bgOpacity})`;
       ctx.beginPath();
       ctx.roundRect(x - padX, y - lineH * 0.5, ln.width + padX * 2, lineH, px * 0.28);
       ctx.fill();
