@@ -24,13 +24,20 @@ const NEW_ITEM = {
   numberline: { from: 0, to: 1, ticks: 4 }, mark: { kind: "circle" },
 };
 
+const PALETTE = ["🍕", "🍫", "🍰", "🍎", "🪙", "🎒", "⚽", "🧊", "📦", "🚌", "🌡️", "✂️", "💡", "🎉", "😎", "😱", "🤔", "👍", "⭐", "➕", "✖️", "➗"];
+const SYMBOLS = [["{1/2}", "fraction"], ["×", "×"], ["÷", "÷"], ["+", "+"], ["-", "−"], ["=", "="], ["|", "next step"], ["^2", "power"], ["_", "blank"]];
+const QUICK = [["emoji", "🙂 Emoji"], ["math", "∑ Equation"], ["text", "T Text"], ["pie", "🍕 Pie"], ["bar", "▭ Bar"], ["mark", "◯ Mark"]];
+const MORE = ["title", "label", "badge", "icon", "numberline"];
+const PREVIEW = (it) => it.e ?? it.expr ?? it.text ?? it.name ?? (it.n != null ? `${it.n}/${it.d}` : "") ?? "";
+
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const words = (say) => ["start", "end", ...new Set(String(say).split(/\s+/).map((w) => w.replace(/[^\p{L}\p{N}']/gu, "")).filter(Boolean))];
 
 /** root: element to fill. api: { get(), change(), seek(beatIndex), timeline() } */
 export function createEditor(root, api) {
   let sel = 0;
-  let showAll = false;
+  let scenePick = 0; // index of the scene being edited, -1 = every scene
+  let view = "form"; // "form" | "json"
   const locate = (sb, flat) => {
     let n = 0;
     for (let s = 0; s < sb.scenes.length; s++) for (let b = 0; b < sb.scenes[s].beats.length; b++) if (n++ === flat) return { s, b };
@@ -47,13 +54,26 @@ export function createEditor(root, api) {
     const value = Array.isArray(item[key]) ? item[key].join(", ") : (item[key] ?? "");
     const head = `data-s="${at.s}" data-b="${at.b}" data-i="${at.i}" data-f="${key}" data-kind="${kind}"`;
     if (kind === "select") return `<label>${label}<select ${head}>${options.map((o) => `<option value="${o}" ${String(value) === o ? "selected" : ""}>${o || "default"}</option>`).join("")}</select></label>`;
+    if (key === "on") {
+      const ids = mathIds(api.get());
+      const all = value && !ids.includes(value) ? [value, ...ids] : ids;
+      return `<label>${label}<select ${head}><option value="">(none)</option>${all.map((id) => `<option ${id === value ? "selected" : ""}>${esc(id)}</option>`).join("")}</select></label>`;
+    }
     const picker = key === "at" || key === "until";
-    const wordList = picker ? words(api.get().scenes[at.s].beats[at.b].say) : [];
-    const choices = key === "until" ? ["beat", ...wordList.filter((w) => w !== "start" && w !== "end")] : wordList;
-    const list = key === "on" ? `list="ids"` : "";
-    const input = `<input ${head} ${list} type="${kind === "number" ? "number" : "text"}" value="${esc(value)}" ${kind === "number" ? 'step="any"' : ""} />`;
+    const input = `<input ${head} type="${kind === "number" ? "number" : "text"}" value="${esc(value)}" ${kind === "number" ? 'step="any"' : ""} />`;
     if (!picker) return `<label>${label}${input}</label>`;
-    return `<label>${label}<span class="pick">${input}<select data-pick="1" title="Pick a word from this line">${["<option value=''>▾ pick a word</option>", ...choices.map((w) => `<option value="${esc(w)}">${esc(w)}</option>`)].join("")}</select></span></label>`;
+    const wordList = words(api.get().scenes[at.s].beats[at.b].say);
+    const choices = key === "until" ? ["beat", ...wordList.filter((w) => w !== "start" && w !== "end")] : wordList;
+    const used = String(value).split(",").map((x) => x.trim().toLowerCase());
+    const chips = choices.map((w) => `<button type="button" class="chip${used.includes(w.toLowerCase()) ? " on" : ""}" data-chip="${esc(w)}" data-chipkey="${key}">${esc(w)}</button>`).join("");
+    return `<label>${label}${input}</label><div class="chips" title="Click a word: the item appears when it is spoken">${chips}</div>`;
+  }
+
+  /** Extra helpers shown inside an item card, by type. */
+  function helpers(item) {
+    if (item.t === "emoji") return `<div class="palette">${PALETTE.map((e) => `<button type="button" data-emoji="${e}">${e}</button>`).join("")}<button type="button" data-emoji="" title="Clear">✕</button></div>`;
+    if (item.t === "math") return `<div class="palette ins">${SYMBOLS.map(([v, l]) => `<button type="button" data-ins="${esc(v)}">${esc(l)}</button>`).join("")}</div>`;
+    return "";
   }
 
   function render() {
@@ -65,17 +85,30 @@ export function createEditor(root, api) {
     const tl = api.timeline();
     let flat = 0;
     sel = Math.min(sel, tl ? tl.beats.length - 1 : sel);
+    scenePick = Math.min(scenePick, sb.scenes.length - 1);
+    const bar = `<div class="ed-bar"><div class="seg"><button type="button" data-view="form" class="${view === "form" ? "on" : ""}">Form</button><button type="button" data-view="json" class="${view === "json" ? "on" : ""}">JSON</button></div>
+      <select id="scenePick" title="Which scene to edit">${[["-1", "All scenes"], ...sb.scenes.map((sc, i) => [String(i), `${i + 1} · ${sc.name || "Scene"}`])].map(([v, l]) => `<option value="${v}" ${+v === scenePick ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></div>`;
     const html = sb.scenes.map((scene, s) => {
+      if (scenePick !== -1 && s !== scenePick) {
+        flat += scene.beats.length;
+        return "";
+      }
+      if (view === "json") {
+        const text = JSON.stringify(scene, null, 2);
+        return `<fieldset class="scene"><legend>Scene ${s + 1} · ${esc(scene.name)}</legend>
+          <textarea class="json" spellcheck="false" data-json="${s}" rows="${Math.min(30, text.split("\n").length + 1)}">${esc(text)}</textarea>
+          <p class="json-err" data-err="${s}">Valid. Edits apply as soon as the JSON is valid.</p></fieldset>`;
+      }
       const beats = scene.beats.map((beat, b) => {
         const index = flat++;
-        if (!showAll && index !== sel) return "";
         const start = tl?.beats[index]?.start;
         const items = (beat.show ?? []).map((item, i) => {
           const at = { s, b, i };
-          return `<div class="item"><header><b>${item.t}</b><span class="sp"></span>
+          return `<div class="item"><header><b>${item.t}</b><span class="sum">${esc(String(PREVIEW(item)).slice(0, 28))}</span><span class="sp"></span>
             <button data-act="item-up" data-s="${s}" data-b="${b}" data-i="${i}" title="Move up">▲</button>
             <button data-act="item-down" data-s="${s}" data-b="${b}" data-i="${i}" title="Move down">▼</button>
             <button data-act="item-del" data-s="${s}" data-b="${b}" data-i="${i}" title="Delete">✕</button></header>
+            ${helpers(item)}
             <div class="fields">${[...(FIELDS[item.t] ?? []), ...COMMON].map((f) => fieldHtml(f, item, at)).join("")}</div></div>`;
         }).join("");
         return `<div class="beat${index === sel ? " selected" : ""}" data-flat="${index}">
@@ -88,10 +121,9 @@ export function createEditor(root, api) {
             <button data-act="beat-del" data-s="${s}" data-b="${b}" title="Delete">✕</button></header>
           <textarea rows="2" data-s="${s}" data-b="${b}" data-bf="say" placeholder="What is said (write numbers as spoken: two thirds)">${esc(beat.say)}</textarea>
           ${items}
-          <div class="row"><select data-add="${s}-${b}"><option value="">+ add item…</option>${Object.keys(NEW_ITEM).map((t) => `<option>${t}</option>`).join("")}</select></div>
+          <div class="row quick">${QUICK.map(([t, l]) => `<button type="button" data-addtype="${t}" data-s="${s}" data-b="${b}">+ ${l}</button>`).join("")}<select data-add="${s}-${b}"><option value="">more…</option>${MORE.map((t) => `<option>${t}</option>`).join("")}</select></div>
         </div>`;
       }).join("");
-      if (!showAll && !beats) return "";
       return `<fieldset class="scene"><legend>Scene ${s + 1}</legend>
         <div class="row"><input data-s="${s}" data-sf="name" value="${esc(scene.name)}" />
           <button data-act="scene-up" data-s="${s}" title="Move up">▲</button><button data-act="scene-down" data-s="${s}" title="Move down">▼</button>
@@ -99,7 +131,7 @@ export function createEditor(root, api) {
         ${beats}
         <button data-act="beat-add" data-s="${s}">+ beat</button></fieldset>`;
     }).join("");
-    root.innerHTML = `<label class="check"><input type="checkbox" id="showAll" ${showAll ? "checked" : ""} /> Show every beat (otherwise only the one selected on the timeline)</label><datalist id="ids">${mathIds(sb).map((id) => `<option value="${esc(id)}">`).join("")}</datalist>${html}${showAll ? '<button data-act="scene-add">+ scene</button>' : ""}`;
+    root.innerHTML = `${bar}${html}<button data-act="scene-add">+ scene</button>`;
   }
 
   const num = (v) => (v === "" || Number.isNaN(Number(v)) ? undefined : Number(v));
@@ -113,6 +145,7 @@ export function createEditor(root, api) {
     const el = event.target;
     const sb = api.get();
     const d = el.dataset;
+    if (sb && d.json != null) return applyJson(sb, +d.json, el);
     if (!sb || d.s == null) return;
     const scene = sb.scenes[+d.s];
     if (d.sf) scene[d.sf] = el.value;
@@ -132,26 +165,32 @@ export function createEditor(root, api) {
     api.change();
   });
 
-  root.addEventListener("change", (event) => {
-    const el = event.target;
-    if (el.dataset.pick) {
-      const input = el.parentElement.querySelector("input");
-      if (el.value) {
-        input.value = el.value;
-        input.dispatchEvent(new Event("input", { bubbles: true }));
-      }
-      el.value = "";
-      return;
+  /** Validates one scene's JSON and applies it as soon as it parses and has the right shape. */
+  function applyJson(sb, s, el) {
+    const note = root.querySelector(`[data-err="${s}"]`);
+    try {
+      const scene = JSON.parse(el.value);
+      if (!scene || !Array.isArray(scene.beats) || !scene.beats.length) throw new Error('a scene needs a "beats" list with at least one beat');
+      scene.beats.forEach((beat, i) => {
+        if (typeof beat.say !== "string") throw new Error(`beat ${i + 1} needs a "say" text`);
+        if (beat.show != null && !Array.isArray(beat.show)) throw new Error(`beat ${i + 1}: "show" must be a list`);
+        (beat.show ?? []).forEach((item) => {
+          if (!NEW_ITEM[item?.t]) throw new Error(`beat ${i + 1}: unknown item type "${item?.t}"`);
+        });
+      });
+      sb.scenes[s] = scene;
+      fixNew(sb);
+      api.change();
+      note.textContent = "Valid and applied.";
+      note.classList.remove("bad");
+    } catch (error) {
+      note.textContent = `Not applied yet: ${error.message}`;
+      note.classList.add("bad");
     }
-    if (el.id === "showAll") {
-      showAll = el.checked;
-      return render();
-    }
-    if (!el.dataset.add) return;
+  }
+
+  function addItem(s, b, type) {
     const sb = api.get();
-    const [s, b] = el.dataset.add.split("-").map(Number);
-    const type = el.value;
-    if (!type) return;
     const beat = sb.scenes[s].beats[b];
     const item = { t: type, ...structuredClone(NEW_ITEM[type]) };
     const ids = new Set(mathIds(sb));
@@ -172,9 +211,70 @@ export function createEditor(root, api) {
     (beat.show ??= []).push(item);
     api.change();
     render();
+  }
+
+  root.addEventListener("change", (event) => {
+    const el = event.target;
+    if (el.id === "scenePick") {
+      scenePick = +el.value;
+      if (scenePick !== -1) {
+        const sb = api.get();
+        let first = 0;
+        for (let k = 0; k < scenePick; k++) first += sb.scenes[k].beats.length;
+        sel = first;
+        api.seek(first);
+      }
+      return render();
+    }
+    if (!el.dataset.add || !el.value) return;
+    const [s, b] = el.dataset.add.split("-").map(Number);
+    addItem(s, b, el.value);
   });
 
+  const itemInput = (button, key) => button.closest(".item")?.querySelector(`[data-f="${key}"]`);
+  const poke = (input) => input.dispatchEvent(new Event("input", { bubbles: true }));
+
   root.addEventListener("click", (event) => {
+    const t = event.target.closest("button");
+    if (t?.dataset.view) {
+      view = t.dataset.view;
+      return render();
+    }
+    if (t?.dataset.addtype) return addItem(+t.dataset.s, +t.dataset.b, t.dataset.addtype);
+    if (t?.dataset.chip != null) {
+      const input = itemInput(t, t.dataset.chipkey);
+      const isMath = t.closest(".item")?.querySelector('[data-f="expr"]');
+      const word = t.dataset.chip;
+      if (isMath && t.dataset.chipkey === "at") {
+        const cur = input.value.split(",").map((x) => x.trim()).filter(Boolean);
+        const at = cur.indexOf(word);
+        if (at >= 0) cur.splice(at, 1);
+        else cur.push(word);
+        input.value = cur.join(", ");
+      } else input.value = input.value === word ? "" : word;
+      poke(input);
+      t.closest(".item").querySelectorAll(`[data-chipkey="${t.dataset.chipkey}"]`).forEach((c) => c.classList.toggle("on", input.value.split(",").map((x) => x.trim().toLowerCase()).includes(c.dataset.chip.toLowerCase())));
+      return;
+    }
+    if (t?.dataset.emoji != null) {
+      const input = itemInput(t, "e");
+      const e = t.dataset.emoji;
+      input.value = !e || input.value === "🙂" ? e : input.value + e;
+      poke(input);
+      return;
+    }
+    if (t?.dataset.ins != null) {
+      const input = itemInput(t, "expr");
+      const at = input.selectionStart ?? input.value.length;
+      const piece = t.dataset.ins;
+      const spaced = piece.length === 1 && piece !== "_" ? ` ${piece} ` : piece === "|" ? " | " : piece;
+      input.value = input.value.slice(0, at) + spaced + input.value.slice(input.selectionEnd ?? at);
+      input.focus();
+      const caret = at + spaced.length - (piece === "{1/2}" ? 1 : 0);
+      input.setSelectionRange(caret, caret);
+      poke(input);
+      return;
+    }
     const button = event.target.closest("button[data-act]");
     if (!button) return;
     const sb = api.get();
@@ -206,7 +306,13 @@ export function createEditor(root, api) {
     render();
   });
 
+  const followScene = () => {
+    if (scenePick === -1) return;
+    const sb = api.get();
+    if (sb?.scenes) scenePick = locate(sb, sel).s;
+  };
   const commit = () => {
+    followScene();
     api.change(true);
     render();
   };
@@ -269,6 +375,7 @@ export function createEditor(root, api) {
     ops,
     select(index) {
       sel = index;
+      followScene();
       render();
       root.querySelector(".beat.selected")?.scrollIntoView({ block: "nearest" });
     },
