@@ -44,7 +44,7 @@ Longer videos repeat the Example/Why blocks with new cases; they do not pad. Eve
 
 ## 4. Write for the voice (the TTS reads `say` literally)
 
-- Spell every number and symbol the way it is spoken: "two thirds", "four fifths", "three plus five", "x squared", "one half times one half". Never put `2/3`, `×`, `=` or digits that need interpreting inside `say`.
+- Spell every number and symbol the way it is spoken: "two thirds", "four fifths", "three plus five", "x squared", "one half times one half". Never put `2/3`, `×`, `=` or digits that need interpreting inside `say`. This rule is for `say` only: the opposite holds inside a `math` item's `expr`, where every operator is a symbol (`×`, `÷`, `+`, `-`, `=`), never a word. Wrong: `"2 times 2 times 3"`. Right: `"2 × 2 × 3"`.
 - Write "is" for equals, "times" for multiply, "over" only in "numerator over denominator".
 - Punctuate for breath: full stop after each short thought, a comma for a half pause. No parentheses, no emoji, no markdown, no abbreviations.
 - Say the result right after the action: "Top times top. One times two is two."
@@ -71,6 +71,7 @@ Reply with **one JSON object only**: no prose before or after, no code fence. Sh
 Checklist before you answer:
 - [ ] The first beat is the hook and has a `title` item.
 - [ ] The rule sentence appears in a beat and again in the recap.
+- [ ] Every `math` `expr` uses symbols (`×`, `+`, `=`), never the words "times", "plus" or "equals".
 - [ ] Every `say` is speakable (no digits or symbols to interpret) and 8-18 words.
 - [ ] Every `at` word exists in its beat's `say`.
 - [ ] Marks reference an `on` id that exists, with valid `stage`/`tok`/`part`.

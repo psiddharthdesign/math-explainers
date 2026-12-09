@@ -25,7 +25,7 @@ const graphemes = (text) => (Intl.Segmenter ? [...new Intl.Segmenter(undefined, 
 const scratch = document.createElement("canvas").getContext("2d");
 
 const colour = (theme, name, fallback = "blue") => theme[name] ?? name ?? theme[fallback];
-const OPS = { "*": "×", "/": "÷", "-": "−" };
+const OPS = { "*": "×", "/": "÷", "-": "−", times: "×", plus: "+", minus: "−", equals: "=", "divided-by": "÷" };
 const COLOUR_RE = /^(.*):(blue|green|red|purple|ink|yellow)$/;
 
 // ---------- math parsing ----------
@@ -45,7 +45,7 @@ function tokenize(stage) {
       else if (text.includes("^")) {
         const [base, exp] = text.split("^");
         tokens.push({ k: "pow", base, exp, color });
-      } else tokens.push({ k: "txt", text: OPS[text] ?? text, color });
+      } else tokens.push({ k: "txt", text: OPS[text.toLowerCase()] ?? text, color });
     }
   }
   return tokens;

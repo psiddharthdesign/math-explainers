@@ -54,7 +54,7 @@ Items appear **0.06 s before** the word so the motion lands on it.
 
 `expr` is stages separated by `|`; each stage is space-separated tokens. Stages are revealed left to right at the matching `at` entry, with a wipe, and the whole expression is positioned as if complete (so it never jumps).
 - Fraction: `{2/3}`; mixed number `{1 2/3}`. Colour a token: `{2/3}:red`, `x:green`.
-- Operators: `×` or `*` (times), `÷` or `/` (divide), `+`, `-` (minus), `=`, `?`. `_` is a blank line to fill. Powers: `x^2`. A lone `x` is a variable, not times.
+- Operators are always symbols, never words (`times` is wrong; write `×`): `×` or `*` (times), `÷` or `/` (divide), `+`, `-` (minus), `=`, `?`. `_` is a blank line to fill. Powers: `x^2`. A lone `x` is a variable, not times.
 - Example: `"{1/4} | × {2/3} | = {2/12}"` with `"at": ["Here", "trick", "twelve@2"]`.
 
 ### Marks
