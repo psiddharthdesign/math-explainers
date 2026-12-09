@@ -5,7 +5,7 @@ description: Motion and visual language for the Math Explainer app - the storybo
 
 # Math Explainer: storyboard format and motion language
 
-The look comes from the Math Antics reference: pale **graph paper** background, big **blue** numerals and operators, **green serif** keyword labels, **yellow/olive circles** around what is being discussed, a **yellow highlight** on the answer, arrows, and a soft **blur-and-fade** between pages. No photos, no illustrations: only text, numbers, emoji and icon names.
+The look comes from the Math Antics reference: pale **graph paper** background, big **blue** numerals and operators, **green serif** keyword labels, **yellow/olive circles** around what is being discussed, a **yellow highlight** on the answer, arrows, and a soft **blur-and-fade** between pages. No photos, no illustrations: only text, numbers, emoji and icon names. **Pictures first:** every page carries an emoji, and a page never has more than two short text/label lines.
 
 ## Storyboard shape
 
@@ -54,7 +54,7 @@ Items appear **0.06 s before** the word so the motion lands on it.
 
 `expr` is stages separated by `|`; each stage is space-separated tokens. Stages are revealed left to right at the matching `at` entry, with a wipe, and the whole expression is positioned as if complete (so it never jumps).
 - Fraction: `{2/3}`; mixed number `{1 2/3}`. Colour a token: `{2/3}:red`, `x:green`.
-- Operators are always symbols, never words (`times` is wrong; write `×`): `×` or `*` (times), `÷` or `/` (divide), `+`, `-` (minus), `=`, `?`. `_` is a blank line to fill. Powers: `x^2`. A lone `x` is a variable, not times.
+- Operators are always symbols, never words (`times` is wrong; write `×`): `×` or `*` (times), `÷` or `/` (divide), `+`, `-` (minus), `=`, `?`. `_` is a blank line to fill. Powers: `x^2`, `x^n`, `x^-1`: an exponent is ONE number or ONE letter, and whatever follows is normal size again, so `3a^2b` is 3a² then b. For a longer exponent use braces: `x^{2b}`, `a^{n+1}`. A lone `x` is a variable, not times.
 - Example: `"{1/4} | × {2/3} | = {2/12}"` with `"at": ["Here", "trick", "twelve@2"]`.
 
 ### Marks

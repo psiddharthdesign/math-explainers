@@ -66,6 +66,8 @@ def user_prompt(data):
     lines.append(f"Target length: about {data.get('minutes', 1)} minute(s) of narration.")
     if data.get("audience"):
         lines.append(f"Audience: {data['audience']}.")
+    if data.get("_retry"):
+        lines.append(f"Your previous answer was rejected for this reason: {data['_retry']}. Fix exactly that and keep everything else good.")
     lines.append("Write the storyboard JSON now.")
     return "\n".join(lines)
 
@@ -191,13 +193,39 @@ def first_json(text):
 
 
 def check(storyboard):
-    """Cheap structural check so a weak model's mistake is retried instead of shown as a broken video."""
+    """Structural and "pictures first" checks so a weak or lazy answer is retried, with the reason, instead of shown."""
     if not isinstance(storyboard.get("scenes"), list) or not storyboard["scenes"]:
         raise ValueError('storyboard has no "scenes"')
+    flat = 0
+    page = None
+    problems = []
+
+    def judge(p):
+        if p["emoji"] == 0:
+            problems.append(f"the page starting at beat {p['start']} has no emoji item (every page needs at least one emoji picture)")
+        if p["text"] > 2:
+            problems.append(f"the page starting at beat {p['start']} has {p['text']} text/label lines (at most 2; use emoji, pies, bars and the equation instead)")
+
     for scene in storyboard["scenes"]:
-        for beat in scene.get("beats", []):
+        for b, beat in enumerate(scene.get("beats", [])):
+            flat += 1
             if not str(beat.get("say", "")).strip():
                 raise ValueError("a beat has no say text")
+            if not beat.get("show"):
+                problems.append(f"beat {flat} shows nothing (every beat must change something on screen)")
+            if b == 0 or beat.get("new"):
+                if page:
+                    judge(page)
+                page = {"start": flat, "emoji": 0, "text": 0}
+            for item in beat.get("show") or []:
+                if item.get("t") == "emoji":
+                    page["emoji"] += 1
+                if item.get("t") in ("text", "label"):
+                    page["text"] += 1
+    if page:
+        judge(page)
+    if problems:
+        raise ValueError("; ".join(problems[:4]))
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -268,7 +296,9 @@ class Handler(SimpleHTTPRequestHandler):
         except (ValueError, KeyError, TypeError):
             return self.reply(400, {"error": "bad request: give a concept and a provider (ollama, openai, claude, codex or command)"})
         last = "no attempt was made"
-        for attempt in range(2):
+        for attempt in range(3):
+            if attempt:
+                data["_retry"] = last
             try:
                 storyboard = first_json(writer(data))
                 check(storyboard)

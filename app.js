@@ -1,4 +1,4 @@
-import { allBeats, normalize } from "./storyboard.js";
+import { allBeats, normalize, pictureWarnings } from "./storyboard.js";
 import { buildTimeline } from "./timeline.js";
 import { THEMES, BG_STYLES, layout, drawScene } from "./scene.js";
 import { CAPTION_FONTS, DEFAULT_CAPTIONS, drawCaptions, makeChunks, prepareCaptionFont } from "./captions.js";
@@ -64,6 +64,8 @@ async function rebuild({ keepTime = true } = {}) {
   const parts = [`${allBeats(storyboard).length} beats`, `${timeline.duration.toFixed(1)}s`];
   parts.push(audioMatches() ? "voice ready" : audio ? "voice out of date: generate again" : "no voice yet (estimated timing)");
   if (timeline.missing.length) parts.push(`cues not found: ${timeline.missing.slice(0, 3).join("; ")}`);
+  const picture = pictureWarnings(storyboard);
+  if (picture.length) parts.push(`picture check: ${picture.slice(0, 3).join("; ")}${picture.length > 3 ? "…" : ""}`);
   $("sbStatus").textContent = parts.join(" · ");
   chunks = makeChunks(timeline.words, state.captions);
   layouts.clear();

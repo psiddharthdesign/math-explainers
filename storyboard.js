@@ -39,3 +39,30 @@ export function extractJson(text) {
   if (start < 0 || end <= start) throw new Error("The model did not return a storyboard.");
   return JSON.parse(body.slice(start, end + 1));
 }
+
+/** Pages = the first beat of each scene plus every beat with new:true. Returns warnings about the "pictures first" rules. */
+export function pictureWarnings(sb) {
+  const out = [];
+  let flat = 0;
+  for (const scene of sb.scenes ?? []) {
+    let page = null;
+    (scene.beats ?? []).forEach((beat, b) => {
+      flat++;
+      if (b === 0 || beat.new) {
+        if (page) out.push(...judge(page));
+        page = { start: flat, emoji: 0, text: 0, beats: 0 };
+      }
+      page.beats++;
+      for (const item of beat.show ?? []) {
+        if (item.t === "emoji") page.emoji++;
+        if (item.t === "text" || item.t === "label") page.text++;
+      }
+    });
+    if (page) out.push(...judge(page));
+  }
+  return out;
+}
+const judge = (page) => [
+  ...(page.emoji === 0 ? [`page at beat ${page.start} has no emoji`] : []),
+  ...(page.text > 2 ? [`page at beat ${page.start} has ${page.text} text lines`] : []),
+];

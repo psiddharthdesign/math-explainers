@@ -29,6 +29,23 @@ const OPS = { "*": "×", "/": "÷", "-": "−", times: "×", plus: "+", minus: "
 const COLOUR_RE = /^(.*):(blue|green|red|purple|ink|yellow)$/;
 
 // ---------- math parsing ----------
+/**
+ * "3a^2b" -> 3a, raised 2, then b. An exponent is ONE number, ONE letter or a {braced group}:
+ * x^2, x^n, x^-1, x^{2b}, x^{n+1}. Whatever follows it is normal text again.
+ */
+function splitPowers(text) {
+  const parts = [];
+  const re = /\^(\{[^}]*\}|-?\d+|[A-Za-z])/g;
+  let last = 0;
+  for (let m; (m = re.exec(text)); ) {
+    if (m.index > last) parts.push({ s: text.slice(last, m.index) });
+    parts.push({ s: m[1].replace(/^\{|\}$/g, ""), sup: true });
+    last = re.lastIndex;
+  }
+  if (last < text.length) parts.push({ s: text.slice(last) });
+  return parts.map((p) => ({ ...p, s: p.s.replace(/\^/g, "") }));
+}
+
 function tokenize(stage) {
   const tokens = [];
   const re = /\{([^}]+)\}(?::(blue|green|red|purple|ink|yellow))?|(\S+)/g;
@@ -42,10 +59,8 @@ function tokenize(stage) {
       const c = text.match(COLOUR_RE);
       if (c) [, text, color] = c;
       if (text === "_") tokens.push({ k: "blank", color });
-      else if (text.includes("^")) {
-        const [base, exp] = text.split("^");
-        tokens.push({ k: "pow", base, exp, color });
-      } else tokens.push({ k: "txt", text: OPS[text.toLowerCase()] ?? text, color });
+      else if (text.includes("^")) tokens.push({ k: "pow", parts: splitPowers(text), color });
+      else tokens.push({ k: "txt", text: OPS[text.toLowerCase()] ?? text, color });
     }
   }
   return tokens;
@@ -156,11 +171,12 @@ function layoutMath(stages, fs) {
         w = whole + fw;
       } else if (token.k === "blank") w = fs * 0.7;
       else if (token.k === "pow") {
-        scratch.font = `800 ${fs}px ${FONT.math}`;
-        const bw = scratch.measureText(token.base).width;
-        scratch.font = `800 ${fs * 0.55}px ${FONT.math}`;
-        w = bw + scratch.measureText(token.exp).width + fs * 0.04;
-        token = { ...token, bw };
+        const widths = token.parts.map((part) => {
+          scratch.font = `800 ${part.sup ? fs * 0.55 : fs}px ${FONT.math}`;
+          return scratch.measureText(part.s).width + (part.sup ? fs * 0.04 : 0);
+        });
+        w = widths.reduce((a, b) => a + b, 0);
+        token = { ...token, widths };
       } else {
         scratch.font = `800 ${fs}px ${FONT.math}`;
         w = scratch.measureText(token.text).width;
@@ -593,11 +609,13 @@ function paintMathToken(ctx, box, m, theme) {
     ctx.lineTo(box.x + box.w - fs * 0.05, 0);
     ctx.stroke();
   } else if (token.k === "pow") {
-    setFont(ctx, 800, fs, FONT.math);
     ctx.textAlign = "left";
-    ctx.fillText(token.base, box.x, fs * 0.04);
-    setFont(ctx, 800, fs * 0.55, FONT.math);
-    ctx.fillText(token.exp, box.x + token.bw + fs * 0.04, -fs * 0.36);
+    let x = box.x;
+    token.parts.forEach((part, i) => {
+      setFont(ctx, 800, part.sup ? fs * 0.55 : fs, FONT.math);
+      ctx.fillText(part.s, x + (part.sup ? fs * 0.04 : 0), part.sup ? -fs * 0.36 : fs * 0.04);
+      x += token.widths[i];
+    });
   }
 }
 

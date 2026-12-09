@@ -1,6 +1,6 @@
 ---
 name: math-explainer-script
-description: Internal script-writing skill for the Math Explainer app. Takes a math concept (and optionally the author's own rough script) and refines it into a full narrated script plus a storyboard JSON in the Math Antics pacing and screenwriting style - playful hook, one-line rule, worked examples built step by step, a "why it works" picture, a trap, a three-line recap. Use whenever the user gives a concept and wants a script or storyboard for an explanatory math animation, says "write the script", "refine this idea", "math-explainer-script", or when the app's "Write script + storyboard" button runs. Output is storyboard JSON for the math-explainer-motion format.
+description: Internal script-writing skill for the Math Explainer app. Takes a math concept (and optionally the author's own rough script) and refines it into a full narrated script plus a storyboard JSON in the Math Antics pacing and screenwriting style - playful hook, one-line rule, worked examples built step by step, a "why it works" picture, a trap, a picture recap. Use whenever the user gives a concept and wants a script or storyboard for an explanatory math animation, says "write the script", "refine this idea", "math-explainer-script", or when the app's "Write script + storyboard" button runs. Output is storyboard JSON for the math-explainer-motion format.
 ---
 
 # Math Explainer: script and storyboard writer
@@ -28,9 +28,19 @@ If the author supplied their own script, **keep their wording and order**. Only 
 | Why it works | The picture. One sentence of reasoning, not a proof. | 10-15% |
 | Example 2 | Slightly harder. Start with "Your turn" or "Let us try one more". | 15-20% |
 | Trap / tip | The common mistake, one line, a lightbulb icon. | 8% |
-| Recap | Exactly three short lines (rule of three), then a warm sign-off. | 8-10% |
+| Recap | The rule shown as ONE equation with its emoji picture, then a warm sign-off beat (🎉 😎). Never three lines of text. | 8-10% |
 
 Longer videos repeat the Example/Why blocks with new cases; they do not pad. Every beat must teach, show or turn the viewer's feeling.
+
+## 2b. Pictures first (strict: this is for children)
+
+Children learn from what they SEE. Words on screen are the last resort. These rules are checked automatically and the answer is rejected if they are broken:
+1. **Every page has at least one emoji item**, and every beat puts something new on screen (an emoji, the next stage of an equation, a mark, a pie or a bar). A beat that only talks is a failure.
+2. **Make every abstract idea concrete with emoji objects.** Fractions are 🍕 slices, 🍫 bars, 🍰 pieces. Addition and multiplication are groups of 🍎 🪙 🎒 ⚽. Negative numbers are 🌡️ 🕳️. Powers and cubes are 🧊 stacks. Algebra letters are 📦 boxes with a number inside. Show the objects, then show the numbers on them.
+3. **Draw the objects the equation talks about, in the same row or beside it.** For `(a + b)^3` show 🧊 groups; for `1/5 + 2/5` show the pie or bar with the pieces and the pizza emoji.
+4. **Text is a seasoning, not the meal.** At most **two** `text` or `label` items per page, each **five words or fewer**. NEVER stack three lines of text. NEVER restate the narration as a bullet list; the voice already says it. If you want to write a line, use an emoji, an arrow, a mark or the equation instead.
+5. **Recap and tips are pictures:** one equation, one emoji scene, one 💡. Not a list.
+6. Use emoji a ten-year-old reads instantly (🍕 🍫 🪙 🎒 🚌 🧊 📦 🎉 😱 😎 🤔 💡). One emoji per idea, in groups when counting (`"e": "🍕🍕🍕"` pops in one by one).
 
 ## 3. Voice and pacing
 
@@ -56,7 +66,8 @@ For each beat decide the 1-3 things on screen and **the exact spoken word each a
 - A new page (`"new": true`, automatic for the first beat of a scene) is a fresh blank canvas. Start one when the topic changes, not every beat. A worked example is **one page of 3-5 beats**.
 - Circle (`mark`) the numbers you are talking about at the word that names them. Use `highlight` for the final answer.
 - Keep each page to at most 6 items. If a page needs more, split the scene.
-- Emoji and icons are the only pictures. Choose emoji a ten-year-old would read instantly (🍕 🪙 🎒 🚌 🎉 😱 😎 🤔). One emoji per idea, not decoration.
+- Emoji and icons are the only pictures, and **they are required** (section 2b). Choose emoji a ten-year-old would read instantly. An emoji appears on the spoken word that names it, so the child hears "pizza" as the 🍕 pops.
+- Never put three or more `text`/`label` lines on one page.
 - `at` words must be words actually present in that beat's `say` (case does not matter; use `word#2` for the second time it appears).
 
 ## 6. Output contract
@@ -76,4 +87,6 @@ Checklist before you answer:
 - [ ] Every `at` word exists in its beat's `say`.
 - [ ] Marks reference an `on` id that exists, with valid `stage`/`tok`/`part`.
 - [ ] Total words within about 15% of the requested length.
-- [ ] Recap has exactly three lines; the last beat is a short warm sign-off.
+- [ ] Every page has at least one `emoji` item; every beat shows something; no page has more than two text/label lines of five words or fewer.
+- [ ] The recap is a picture (one equation + emoji), not lines of text; the last beat is a short warm sign-off.
+- [ ] Powers are written `x^2`, `3a^2b` (the exponent is one number or letter), or `x^{2b}` with braces for a longer exponent.
